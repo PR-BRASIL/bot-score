@@ -2,6 +2,7 @@ import { Client, TextChannel, EmbedBuilder, Channel } from "discord.js";
 import { mongoHelper } from "../../infra/db/mongodb/helpers/mongo-helper";
 import { env } from "../../main/config/env";
 import type { User } from "../../domain/models/user";
+import { publishPodium } from "./podium-message";
 
 export class MonthlyTopPlayersPodium {
   private messageId: string | null = null;
@@ -30,27 +31,23 @@ export class MonthlyTopPlayersPodium {
     }
     if (!channel) return;
 
-    let message;
-    if (!forceNewMessage && this.messageId) {
-      try {
-        message = await channel.messages.fetch(this.messageId);
-      } catch {
-        this.messageId = null;
-      }
-    } else if (forceNewMessage) {
-      this.messageId = null;
-    }
-
     const collection = await mongoHelper.getCollection("monthly_user");
     const topPlayers = await collection
       .find<User>({})
       .sort({ score: -1 })
       .limit(20)
       .toArray();
-    const seasonLabel = new Date().toLocaleDateString("pt-BR", {
+    // A temporada vira as 06:00 do dia 1, no reset do scheduler; ate la o
+    // ranking ainda e o do mes anterior. Antes o titulo ja trazia o mes novo a
+    // partir da meia-noite, e o ranking final de cada mes ficava com o nome do
+    // mes seguinte (e seria sobrescrito como se fosse o podio do mes novo).
+    // Os 5 min a mais deixam a volta das 06:00 ainda no mes que termina.
+    const seasonRef = new Date(Date.now() - (6 * 60 + 5) * 60 * 1000);
+    const seasonLabel = seasonRef.toLocaleDateString("pt-BR", {
       month: "long",
       year: "numeric",
     });
+    const title = `🏅 Top 20 Mensal — ${seasonLabel}`;
     const totalPlayers = await (
       await mongoHelper.getCollection("monthly_user")
     ).countDocuments();
@@ -64,7 +61,7 @@ export class MonthlyTopPlayersPodium {
         name: "Reality Brasil",
         iconURL: channel.guild.iconURL() || undefined,
       })
-      .setTitle(`🏅 Top 20 Mensal — ${seasonLabel}`)
+      .setTitle(title)
       .setThumbnail(channel.guild.iconURL() || null)
       .setImage(
         "https://media.discordapp.net/attachments/1162222580644708372/1274439425354371072/Capa_GitBook.png?ex=67df05b4&is=67ddb434&hm=e7f9eb86c1d74c0e1de0414f3dab11023f0820ea8431edfe0812e5afe80de930&=&format=webp&quality=lossless"
@@ -157,15 +154,11 @@ export class MonthlyTopPlayersPodium {
       iconURL: channel.guild.iconURL() || undefined,
     });
 
-    if (!forceNewMessage && message) {
-      await message.edit({ embeds: [embed] });
+    if (forceNewMessage) {
+      // retrato avulso (historico): nao e rastreado nem apaga as copias
+      await channel.send({ embeds: [embed] });
       return;
     }
-    const newMessage = await channel.send({ embeds: [embed] });
-    // Só atualiza messageId se não for uma mensagem forçada (histórico)
-    // Assim, a mensagem ativa continua sendo editada normalmente
-    if (!forceNewMessage) {
-      this.messageId = newMessage.id;
-    }
+    this.messageId = await publishPodium(channel, this.messageId, title, embed);
   }
 }

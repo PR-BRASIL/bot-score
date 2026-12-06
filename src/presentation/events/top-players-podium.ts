@@ -3,6 +3,9 @@ import type { GetTopPlayers } from "../../domain/usecase/get-user-information";
 import { env } from "../../main/config/env";
 import { getPatent } from "../../utils/patents";
 import { GetPatentProgress } from "../../utils/getPatentProgress";
+import { publishPodium } from "./podium-message";
+
+const TITLE = "🏆 Top 20 Melhores Jogadores";
 
 export class TopPlayersPodium {
   private readonly getTopPlayers: GetTopPlayers;
@@ -20,15 +23,6 @@ export class TopPlayersPodium {
       return;
     }
 
-    let message;
-    if (this.messageId) {
-      try {
-        message = await channel.messages.fetch(this.messageId);
-      } catch (error) {
-        this.messageId = null;
-      }
-    }
-
     const topPlayers = await this.getTopPlayers.getTopPlayers(20);
     if (!topPlayers || topPlayers.length === 0) {
       return;
@@ -43,7 +37,7 @@ export class TopPlayersPodium {
         name: "Reality Brasil",
         iconURL: channel.guild.iconURL() || undefined,
       })
-      .setTitle("🏆 Top 20 Melhores Jogadores")
+      .setTitle(TITLE)
       .setDescription(
         "Ranking dos melhores jogadores do Reality Brasil!\n" +
           "⚡ **DICA:** Jogue entre 7h e 14h para ganhar o **DOBRO** de pontuação!\n" +
@@ -163,11 +157,6 @@ export class TopPlayersPodium {
       iconURL: channel.guild.iconURL() || undefined,
     });
 
-    if (message) {
-      await message.edit({ embeds: [embed] });
-      return;
-    }
-    const newMessage = await channel.send({ embeds: [embed] });
-    this.messageId = newMessage.id;
+    this.messageId = await publishPodium(channel, this.messageId, TITLE, embed);
   }
 }

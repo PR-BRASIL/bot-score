@@ -1,6 +1,9 @@
 import { Client, TextChannel, EmbedBuilder } from "discord.js";
 import type { GetTopClans } from "../../domain/usecase/get-user-information";
 import { env } from "../../main/config/env";
+import { publishPodium } from "./podium-message";
+
+const TITLE = "🏆 Top 25 Melhores Clãs";
 
 export class TopClansPodium {
   private readonly getTopClans: GetTopClans;
@@ -18,15 +21,6 @@ export class TopClansPodium {
       return;
     }
 
-    let message;
-    if (this.messageId) {
-      try {
-        message = await channel.messages.fetch(this.messageId);
-      } catch (error) {
-        this.messageId = null;
-      }
-    }
-
     const topClans = await this.getTopClans.getTopClans(25);
     if (!topClans || topClans.length === 0) {
       return;
@@ -40,7 +34,7 @@ export class TopClansPodium {
         name: "Reality Brasil",
         iconURL: channel.guild.iconURL() || undefined,
       })
-      .setTitle("🏆 Top 25 Melhores Clãs")
+      .setTitle(TITLE)
       .setDescription(
         "Ranking dos melhores clãs do Reality Brasil!\n" +
           "⚡ **DICA PARA CLÃS:** Incentive seus membros a jogar entre 7h e 14h para ganhar o **DOBRO** de pontuação!\n" +
@@ -192,11 +186,6 @@ export class TopClansPodium {
       iconURL: channel.guild.iconURL() || undefined,
     });
 
-    if (message) {
-      await message.edit({ embeds: [embed] });
-      return;
-    }
-    const newMessage = await channel.send({ embeds: [embed] });
-    this.messageId = newMessage.id;
+    this.messageId = await publishPodium(channel, this.messageId, TITLE, embed);
   }
 }

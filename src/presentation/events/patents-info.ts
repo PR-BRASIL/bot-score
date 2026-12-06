@@ -2,6 +2,9 @@ import { Client, TextChannel, EmbedBuilder } from "discord.js";
 import { Patent } from "../../domain/models/patent";
 import { env } from "../../main/config/env";
 import { mongoHelper } from "../../infra/db/mongodb/helpers/mongo-helper";
+import { publishPodium } from "./podium-message";
+
+const TITLE = "🏆 Sistema de Patentes";
 
 export class PatentsInfo {
   private messageId: string | null = null;
@@ -13,15 +16,6 @@ export class PatentsInfo {
     if (!channel) {
       console.log("Canal de patentes não encontrado.");
       return;
-    }
-
-    let message;
-    if (this.messageId) {
-      try {
-        message = await channel.messages.fetch(this.messageId);
-      } catch (error) {
-        this.messageId = null;
-      }
     }
 
     // Buscar todas as patentes no banco de dados
@@ -43,7 +37,7 @@ export class PatentsInfo {
         name: "Reality Brasil",
         iconURL: channel.guild.iconURL() || undefined,
       })
-      .setTitle("🏆 Sistema de Patentes")
+      .setTitle(TITLE)
       .setDescription(
         "```diff\n+ Conheça todas as patentes disponíveis no Reality Brasil!\n+ Continue jogando para subir no ranking e alcançar patentes mais altas.\n```"
       )
@@ -116,13 +110,8 @@ export class PatentsInfo {
       iconURL: channel.guild.iconURL() || undefined,
     });
 
-    // Enviar ou atualizar a mensagem
-    if (message) {
-      await message.edit({ embeds: [embed] });
-      return;
-    }
-
-    const newMessage = await channel.send({ embeds: [embed] });
-    this.messageId = newMessage.id;
+    // Enviar ou atualizar a mensagem. Roda a cada inicio do bot: reaproveita a
+    // mensagem que ja esta no canal em vez de deixar uma copia nova a cada vez.
+    this.messageId = await publishPodium(channel, this.messageId, TITLE, embed);
   }
 }

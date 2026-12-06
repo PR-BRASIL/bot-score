@@ -33,7 +33,11 @@ export function scheduleTopClansPodium(client: Client): void {
   // every 10 minutes
   cron.schedule("*/10 * * * *", async () => {
     console.log("Updating top clans podium...");
-    await podium.updatePodium(client);
+    try {
+      await podium.updatePodium(client);
+    } catch (err) {
+      console.error("Failed to update top clans podium", err);
+    }
   });
 }
 
@@ -42,8 +46,20 @@ export function scheduleMonthlyTopPlayers(client: Client): void {
 
   // Atualiza o pódio mensal a cada 10 minutos */10 * * * *
   cron.schedule("*/10 * * * *", async () => {
+    // A volta das 06:00 do dia 1 coincide com o reset abaixo: pula, para nao
+    // correr com ele (editar o mes que termina com a colecao ja limpa, ou
+    // sobrescrever o ranking final). A ultima atualizacao do mes
+    // fica sendo a das 05:50.
+    const now = new Date();
+    if (now.getDate() === 1 && now.getHours() === 6 && now.getMinutes() < 5) {
+      return;
+    }
     console.log("Updating monthly top players podium...");
-    await monthly.updatePodium(client);
+    try {
+      await monthly.updatePodium(client);
+    } catch (err) {
+      console.error("Failed to update monthly top players podium", err);
+    }
   });
 
   // Reset mensal: 06:00 do dia 1 de cada mês
